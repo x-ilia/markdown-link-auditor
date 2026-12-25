@@ -11,6 +11,7 @@ Requires Python 3.11 or newer. From the repository root:
 
 ```sh
 python -m link_auditor examples/docs
+python -m link_auditor --skip-unreadable examples/docs
 python -m unittest discover -s tests -v
 ```
 
@@ -32,7 +33,14 @@ resolve within the supplied documentation root. Escaping that root is an issue.
 Symlinked source files are skipped; target symlinks are resolved for containment.
 This is a deliberately limited parser: reference-style links, HTML, nested
 parentheses, complex code spans and heading-anchor validation are unsupported.
-Exit codes: 0 no issues, 1 broken/outside-root links, 2 invalid input or I/O error.
+
+By default a source read error or invalid UTF-8 stops the audit with exit code 2.
+Use `--skip-unreadable` (or `audit(root, skip_unreadable=True)`) to continue.
+Each unreadable file produces one JSON issue with its relative source path,
+code `unreadable_source` and null values for both line and target. The report
+omits file contents and error details.
+
+Exit codes: 0 no issues, 1 any reported issue, 2 invalid input or unhandled I/O error.
 
 ## Layout
 

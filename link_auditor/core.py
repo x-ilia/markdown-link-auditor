@@ -24,7 +24,7 @@ def links(text: str):
         for match in LINK.finditer(line):
             yield number, match.group(1) or match.group(2)
 
-def audit(root: Path) -> list[dict]:
+def audit(root: Path, *, skip_unreadable: bool = False) -> list[dict]:
     root = root.resolve()
     if not root.is_dir():
         raise ValueError("root must be a directory")
@@ -32,7 +32,16 @@ def audit(root: Path) -> list[dict]:
     for source in sorted(root.rglob("*.md")):
         if source.is_symlink() or not source.resolve().is_relative_to(root):
             continue
-        for line, target in links(source.read_text(encoding="utf-8")):
+        relative = source.relative_to(root).as_posix()
+        try:
+            text = source.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            if not skip_unreadable:
+                raise
+            issues.append({"source": relative, "line": None, "target": None,
+                           "code": "unreadable_source"})
+            continue
+        for line, target in links(text):
             parsed = urlsplit(target)
             if parsed.scheme or parsed.netloc or not parsed.path:
                 continue
@@ -46,16 +55,18 @@ def audit(root: Path) -> list[dict]:
             elif not destination.exists():
                 reason = "missing_target"
             if reason:
-                issues.append({"source": source.relative_to(root).as_posix(),
+                issues.append({"source": relative,
                                "line": line, "target": target, "code": reason})
     return issues
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
+    parser.add_argument("--skip-unreadable", action="store_true",
+                        help="report unreadable Markdown sources as issues and continue")
     args = parser.parse_args(argv)
     try:
-        issues = audit(args.root)
+        issues = audit(args.root, skip_unreadable=args.skip_unreadable)
     except (OSError, UnicodeError, ValueError) as exc:
         parser.exit(2, f"error: {exc}\n")
     print(json.dumps({"issues": issues}, indent=2, ensure_ascii=False))

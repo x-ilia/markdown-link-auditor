@@ -25,4 +25,6 @@ resolve within the supplied documentation root. Escaping that root is an issue.
 Symlinked source files are skipped; target symlinks are resolved for containment.
 This is a deliberately limited parser: reference-style links, HTML, nested
 parentheses, complex code spans and heading-anchor validation are unsupported.
-Exit codes: 0 no issues, 1 broken/outside-root links, 2 invalid input or I/O error.
+With `--skip-unreadable`, only source read and UTF-8 decoding failures become
+issues. Root validation and target resolution keep their usual error handling.
+Exit codes: 0 no issues, 1 any reported issue, 2 invalid input or unhandled I/O error.
